@@ -1,0 +1,1824 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bee Formation (Songkran)</title>
+    <style>
+        html, body { width:100%; height:100%; }
+        body { margin:0; overflow:hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #info { display:none; position:absolute; left:20px; top:18px; background:rgba(0,0,0,0.6); color:#fff; padding:10px 14px; border-radius:8px; pointer-events:none; z-index:10 }
+        #hud {display:none; position:absolute; left:20px; bottom:20px; background:rgba(0,0,0,0.6); color:#ffaa00; padding:8px 12px; border-radius:8px; font-family:monospace; font-size:20px; pointer-events:none; z-index:10 }
+        #desktopPauseHint {
+            position:absolute;
+            left:20px;
+            top:18px;
+            display:flex;
+            align-items:center;
+            gap:10px;
+            background:rgba(0,0,0,0.58);
+            color:#fff;
+            padding:10px 14px;
+            border-radius:12px;
+            z-index:15;
+            pointer-events:none;
+            font-size:14px;
+            line-height:1.2;
+            letter-spacing:0.01em;
+            box-shadow:0 10px 25px rgba(0,0,0,0.16);
+            -webkit-backdrop-filter: blur(5px);
+            backdrop-filter: blur(5px);
+        }
+        #desktopPauseHint .keycap {
+            display:inline-flex;
+            align-items:center;
+            justify-content:center;
+            min-width:64px;
+            height:28px;
+            padding:0 10px;
+            border-radius:8px;
+            background:rgba(255,255,255,0.14);
+            border:1px solid rgba(255,255,255,0.28);
+            font-weight:700;
+            font-size:12px;
+        }
+        #mobilePauseBtn {
+            position:fixed;
+            right:calc(20px + env(safe-area-inset-right));
+            top:calc(20px + env(safe-area-inset-top));
+            width:56px;
+            height:56px;
+            border:none;
+            border-radius:999px;
+            display:none;
+            align-items:center;
+            justify-content:center;
+            background:rgba(0,0,0,0.34);
+            color:rgba(255,255,255,0.92);
+            z-index:20;
+            box-shadow:0 10px 20px rgba(0,0,0,0.14);
+            -webkit-backdrop-filter: blur(6px);
+            backdrop-filter: blur(6px);
+            font-size:24px;
+            cursor:pointer;
+            touch-action:manipulation;
+        }
+        #mobileResetViewBtn {
+            position:fixed;
+            left:calc(20px + env(safe-area-inset-left));
+            top:calc(20px + env(safe-area-inset-top));
+            min-width:56px;
+            height:56px;
+            padding:0 16px;
+            border:none;
+            border-radius:999px;
+            display:none;
+            align-items:center;
+            justify-content:center;
+            background:rgba(0,0,0,0.34);
+            color:rgba(255,255,255,0.92);
+            z-index:20;
+            box-shadow:0 10px 20px rgba(0,0,0,0.14);
+            -webkit-backdrop-filter: blur(6px);
+            backdrop-filter: blur(6px);
+            font-size:14px;
+            font-weight:700;
+            letter-spacing:0.01em;
+            cursor:pointer;
+            touch-action:manipulation;
+        }
+        #mobilePauseBtn .icon-play,
+        #mobilePauseBtn.is-paused .icon-pause {
+            display:none;
+        }
+        #mobilePauseBtn.is-paused .icon-play {
+            display:block;
+        }
+        #mobilePauseBtn .icon-pause {
+            display:block;
+        }
+        #mobileLandscapeGate {
+            position:fixed;
+            inset:0;
+            display:none;
+            align-items:center;
+            justify-content:center;
+            padding:24px;
+            background:linear-gradient(180deg, rgba(10, 18, 34, 0.9), rgba(8, 12, 24, 0.96));
+            color:#fff;
+            z-index:40;
+            text-align:center;
+        }
+        #mobileLandscapeGate.is-visible {
+            display:flex;
+        }
+        #mobileLandscapeGate .panel {
+            max-width:320px;
+            padding:22px 20px;
+            border-radius:18px;
+            background:rgba(255,255,255,0.08);
+            border:1px solid rgba(255,255,255,0.16);
+            box-shadow:0 16px 36px rgba(0,0,0,0.28);
+            -webkit-backdrop-filter: blur(8px);
+            backdrop-filter: blur(8px);
+        }
+        #mobileLandscapeGate .icon {
+            display:block;
+            font-size:42px;
+            margin-bottom:12px;
+        }
+        #mobileLandscapeGate .title {
+            font-size:20px;
+            font-weight:700;
+            margin-bottom:8px;
+        }
+        #mobileLandscapeGate .desc {
+            font-size:14px;
+            line-height:1.45;
+            color:rgba(255,255,255,0.86);
+        }
+        .lil-gui.mobile-ui {
+            display:none !important;
+        }
+        @media (hover: none) and (pointer: coarse), (max-width: 768px) {
+            #desktopPauseHint { display:none; }
+            #mobilePauseBtn { display:flex; }
+            #mobileResetViewBtn { display:flex; }
+        }
+        @media (hover: hover) and (pointer: fine) {
+            #desktopPauseHint { display:flex; }
+        }
+    </style>
+    <script type="importmap">
+        { "imports": { "three": "https://unpkg.com/three@0.128.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/", "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.19/+esm" } }
+    </script>
+</head>
+<body>
+    <!-- <div id="info">Bee Formation – p4: Word Sequence (HELLO → SONGKRAN → THAILAND)</div> -->
+    <div id="hud">สถานะ: <span id="seq-status">idle</span></div>
+    <div id="desktopPauseHint" aria-hidden="true">
+        <span>⏯</span>
+        <span>กด <span class="keycap">Space</span> เพื่อ Pause / Resume</span>
+    </div>
+    <button id="mobilePauseBtn" type="button" aria-label="Pause animation">
+        <span class="icon-pause">⏸</span>
+        <span class="icon-play">▶</span>
+    </button>
+    <button id="mobileResetViewBtn" type="button" aria-label="Reset view">Reset View</button>
+    <div id="mobileLandscapeGate" aria-live="polite" aria-hidden="true">
+        <div class="panel">
+            <span class="icon">📱↻</span>
+            <div class="title">หมุนเครื่องเป็นแนวนอน</div>
+            <div class="desc">บนมือถือและจอเล็ก ฉากนี้จะแสดงแบบแนวนอนเพื่อให้เห็นเวที ฝูงผึ้ง และพื้นที่หน้าเวทีได้ครบกว่าเดิม</div>
+        </div>
+    </div>
+
+    <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import GUI from 'lil-gui';
+
+    // -- Config
+    const CONFIG = {
+        beeCount: 42,
+        // global scale for easy UI testing (set 2 for x2 size)
+        globalScale: 2,
+        world: { 
+            groundLevel: -2.5,
+            grassHue: 0.33,
+            treeHue: 0.33,
+            // decorative counts and visuals for trees/flowers
+            flowerCount: 300,
+            // horizontal spread (world units) for flower distribution (centered around X=0)
+            flowerSpreadX: 420,
+            // fraction of flowers concentrated near the camera (0-1)
+            flowerForegroundRatio: 0.95,
+            // depth (world units) from the camera into the scene to place foreground flowers
+            flowerFrontDepth: 48,
+            // fraction of flowers concentrated around the stage/formation center
+            flowerStageRatio: 0.45,
+            // radial spread (world units) around formation center for stage flowers
+            flowerStageRadius: 30,
+            flowerStageSideTallRatio: 0.3,
+            flowerStageSideBand: 0.42,
+            // extra dense flower band directly in front of the stage toward the camera
+            flowerApronRatio: 0.32,
+            flowerApronDepth: 22,
+            flowerApronTallRatio: 0.22,
+            treeCount: 18,
+            fogNear: 100,
+            fogFar: 260,
+            flowerColors: [0xff4d6d, 0xffb703, 0x00b4d8, 0x9d4edd, 0xffffff],
+            flowerBloomRatio: 0.8,
+            flowerScale: 1.2,
+            treeBigRatio: 0.5
+        },
+        bee: {
+            speedMultiplier: 1.7,
+            transitSpeedMultiplier: 1.18,
+            steeringSmoothness: 0.09,
+            rotationSmoothness: 0.12,
+            arrivalThreshold: 1.45,
+            formationSpacing: 0.65,
+            faceCameraInFormation: false,
+            colorSaturation: 1.2,
+            wingColorMode: 'default',
+            wingDefaultColor: '#ffffff',
+            mood: {
+                smileChance: 0.9,
+                bigSmileChance: 0.45,
+                eyebrowChance: 0.78,
+                sunglassesChance: 0.14,
+                blushChance: 0.24,
+            },
+            // multiplier applied to the bee model base scale so bees can match hex cell size
+            scaleMultiplier: 1.8
+        },
+        gui: {
+            startClosed: true,
+            fog: {
+                nearMin: 0,
+                nearMax: 200,
+                farMin: 10,
+                farMax: 260,
+                step: 1,
+            },
+            beeColor: {
+                saturationMin: 0.7,
+                saturationMax: 1.8,
+                saturationStep: 0.01,
+            },
+            wings: {
+                modes: ['default', 'auto'],
+            },
+            environment: {
+                treeHueMin: 0.18,
+                treeHueMax: 0.42,
+                grassHueMin: 0.20,
+                grassHueMax: 0.42,
+                hueStep: 0.001,
+            },
+        },
+        formation: {
+            center: new THREE.Vector3(0, 5.5, 8),
+        }
+        , hiveHeight: 2.2,
+        hiveYOffset: 0.0,
+            // how far (pre-scale units) the stage is moved forward toward the camera
+            stageForward: 13.5,
+        // spacing multiplier between hex cells (1.0 = tight, >1 leaves gaps)
+        cellSpacing: 1.15,
+        // desired absolute gap (world units) between hex faces horizontally and vertically
+        // createCellWall will compute X/Y steps so this gap is honored
+        cellGap: 0.12
+    };
+    CONFIG.viewer = new THREE.Vector3();
+    CONFIG.device = {
+        isSmallViewport: window.innerWidth < 900,
+        isTouchDevice: window.matchMedia('(hover: none) and (pointer: coarse)').matches,
+    };
+    CONFIG.performance = {
+        dprCap: CONFIG.device.isSmallViewport ? 1.1 : 1.5,
+        decorDensity: CONFIG.device.isSmallViewport || CONFIG.device.isTouchDevice ? 0.38 : 0.62,
+        extraFrontDensity: CONFIG.device.isSmallViewport || CONFIG.device.isTouchDevice ? 0.12 : 0.22,
+        centerFillDensity: CONFIG.device.isSmallViewport || CONFIG.device.isTouchDevice ? 0.10 : 0.18,
+    };
+
+    // apply global scale to dependent config values
+    if (!CONFIG.globalScale) CONFIG.globalScale = 1;
+    const S = CONFIG.globalScale;
+    // scale formation spacing and arrival threshold by both global scale and bee size
+    const beeSizeMultiplier = (CONFIG.bee && CONFIG.bee.scaleMultiplier) ? CONFIG.bee.scaleMultiplier : 1;
+    CONFIG.bee.formationSpacing *= S * beeSizeMultiplier;
+    CONFIG.bee.arrivalThreshold *= S * beeSizeMultiplier;
+    CONFIG.cellGap *= S;
+    CONFIG.hiveHeight *= S;
+    // apply stage forward offset so formation center moves with the stage (bees follow)
+    if (!CONFIG.stageForward) CONFIG.stageForward = 0;
+    CONFIG.stageForward *= S;
+    // scale formation center coordinates
+    CONFIG.formation.center.multiplyScalar(S);
+    // shift formation center forward by the scaled stageForward amount
+    CONFIG.formation.center.z -= CONFIG.stageForward;
+    // recompute hive center so hive bases sit on ground (center = ground + hiveHeight/2)
+    CONFIG.hiveCenter = new THREE.Vector3(0, CONFIG.world.groundLevel + (CONFIG.hiveHeight * 0.5), 25);
+    CONFIG.audience = new THREE.Vector3(CONFIG.formation.center.x, CONFIG.formation.center.y, CONFIG.formation.center.z - 120);
+
+    // -- Letter patterns (6 rows x 5 cols)
+    const LETTERS = {
+        A: [ [0,1,1,1,0],[1,0,0,0,1],[1,1,1,1,1],[1,0,0,0,1],[1,0,0,0,1],[1,0,0,0,1] ],
+        E: [ [1,1,1,1,1],[1,0,0,0,0],[1,1,1,1,0],[1,0,0,0,0],[1,0,0,0,0],[1,1,1,1,1] ],
+        H: [ [1,0,0,0,1],[1,0,0,0,1],[1,1,1,1,1],[1,0,0,0,1],[1,0,0,0,1],[1,0,0,0,1] ],
+        I: [ [0,0,1,0,0],[0,0,1,0,0],[0,0,1,0,0],[0,0,1,0,0],[0,0,1,0,0],[0,0,1,0,0] ],
+        L: [ [1,0,0,0,0],[1,0,0,0,0],[1,0,0,0,0],[1,0,0,0,0],[1,0,0,0,0],[1,1,1,1,1] ],
+        O: [ [1,1,1,1,1],[1,0,0,0,1],[1,0,0,0,1],[1,0,0,0,1],[1,0,0,0,1],[1,1,1,1,1] ],
+        T: [ [1,1,1,1,1],[0,0,1,0,0],[0,0,1,0,0],[0,0,1,0,0],[0,0,1,0,0],[0,0,1,0,0] ],
+        D: [ [1,1,1,1,0],[1,0,0,0,1],[1,0,0,0,1],[1,0,0,0,1],[1,0,0,0,1],[1,1,1,1,0] ],
+        N: [ [1,0,0,0,1],[1,1,0,0,1],[1,0,1,0,1],[1,0,0,1,1],[1,0,0,0,1],[1,0,0,0,1] ],
+        // new letters for SONGKRAN
+        S: [ [0,1,1,1,1],[1,0,0,0,0],[1,1,1,1,0],[0,0,0,0,1],[0,0,0,0,1],[1,1,1,1,0] ],
+        G: [ [0,1,1,1,0],[1,0,0,0,1],[1,0,0,0,0],[1,0,1,1,1],[1,0,0,0,1],[0,1,1,1,0] ],
+        K: [ [1,0,0,0,1],[1,0,0,1,0],[1,0,1,0,0],[1,1,0,1,0],[1,0,1,0,0],[1,0,0,1,0] ],
+        R: [ [1,1,1,1,0],[1,0,0,0,1],[1,1,1,1,0],[1,0,1,0,0],[1,0,0,1,0],[1,0,0,0,1] ],
+    };
+
+    // -- Helper: build a grid for a word (rows=6). Letters concatenated horizontally with 1 empty column gap.
+    function wordToGrid(word) {
+        const rows = 6;
+        const letterCols = 5;
+        const gap = 1;
+        const letters = word.split('');
+        const cols = letters.length * (letterCols + gap) - gap;
+        const grid = Array.from({length: rows}, () => Array(cols).fill(0));
+        for (let li = 0; li < letters.length; li++) {
+            const ch = letters[li].toUpperCase();
+            const pat = LETTERS[ch] || Array.from({length:6},()=>[0,0,0,0,0]);
+            const baseCol = li * (letterCols + gap);
+            for (let r=0;r<rows;r++){
+                for (let c=0;c<letterCols;c++){
+                    grid[r][baseCol + c] = pat[r][c];
+                }
+            }
+        }
+        return grid;
+    }
+
+    // -- Bee class (simple)
+    // replaced deep gray (0x333333) with a brighter high-visibility pink (0xFF69B4)
+    const BEE_PALETTE = [0xFFC400, 0xFF6A00, 0xFF2D95, 0x00D8FF, 0xB84DFF, 0xFF7AB6];
+    const BEE_TYPES = ['basic','brave','ninja','photon'];
+    const BEE_TYPE_COLORS = {
+        basic: 0xFFC400,
+        brave: 0xFF6A00,
+        ninja: 0xFF2D95,
+        photon: 0x00D8FF,
+    };
+
+    function saturateBeeColor(hex) {
+        const color = new THREE.Color(hex);
+        const hsl = { h: 0, s: 0, l: 0 };
+        color.getHSL(hsl);
+        color.setHSL(
+            hsl.h,
+            THREE.MathUtils.clamp(hsl.s * CONFIG.bee.colorSaturation, 0, 1),
+            THREE.MathUtils.clamp(hsl.l * 1.02 + 0.01, 0, 1)
+        );
+        return color;
+    }
+
+    function getBeePaletteColor(index) {
+        return saturateBeeColor(BEE_PALETTE[index % BEE_PALETTE.length]);
+    }
+
+    function getBeeTypeColor(type) {
+        return saturateBeeColor(BEE_TYPE_COLORS[type] || BEE_TYPE_COLORS.basic);
+    }
+
+    function getRelativeLuminance(color) {
+        const toLinear = (channel) => {
+            if (channel <= 0.04045) return channel / 12.92;
+            return Math.pow((channel + 0.055) / 1.055, 2.4);
+        };
+
+        const r = toLinear(color.r);
+        const g = toLinear(color.g);
+        const b = toLinear(color.b);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    function getContrastRatio(colorA, colorB) {
+        const lumA = getRelativeLuminance(colorA);
+        const lumB = getRelativeLuminance(colorB);
+        const lighter = Math.max(lumA, lumB);
+        const darker = Math.min(lumA, lumB);
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    function getFaceFeatureColors(faceColor) {
+        const hsl = { h: 0, s: 0, l: 0 };
+        faceColor.getHSL(hsl);
+
+        const darkCandidate = new THREE.Color().setHSL(
+            (hsl.h + 0.01) % 1,
+            THREE.MathUtils.clamp(hsl.s * 0.30 + 0.12, 0.1, 0.45),
+            0.11
+        );
+        const darkerAccent = new THREE.Color().setHSL(
+            (hsl.h + 0.04) % 1,
+            THREE.MathUtils.clamp(hsl.s * 0.42 + 0.16, 0.14, 0.58),
+            0.18
+        );
+        const lightCandidate = new THREE.Color().setHSL(
+            (hsl.h + 0.02) % 1,
+            THREE.MathUtils.clamp(hsl.s * 0.12 + 0.04, 0.04, 0.18),
+            0.96
+        );
+
+        const candidates = [darkCandidate, darkerAccent, lightCandidate];
+        let bestLineColor = candidates[0];
+        let bestContrast = 0;
+
+        for (const candidate of candidates) {
+            const contrast = getContrastRatio(faceColor, candidate);
+            if (contrast > bestContrast) {
+                bestContrast = contrast;
+                bestLineColor = candidate;
+            }
+        }
+
+        const faceLum = getRelativeLuminance(faceColor);
+        const lineLum = getRelativeLuminance(bestLineColor);
+        const highlightColor = new THREE.Color().setHSL(
+            hsl.h,
+            THREE.MathUtils.clamp(hsl.s * 0.15 + 0.04, 0.04, 0.16),
+            faceLum > 0.42 ? 0.98 : 0.9
+        );
+
+        if (Math.abs(faceLum - lineLum) < 0.24) {
+            bestLineColor = faceLum > 0.5 ? new THREE.Color(0x111111) : new THREE.Color(0xf4f4f4);
+        }
+
+        return {
+            line: bestLineColor,
+            eyeHighlight: highlightColor,
+        };
+    }
+
+    function getBeeAccentColor(bodyColor, preferLight = false) {
+        const lightAccent = new THREE.Color(0xf6ebff);
+        const darkAccent = new THREE.Color(0x17111f);
+        const vividAccent = new THREE.Color().setHSL(0.78, 0.72, 0.82);
+
+        const candidates = preferLight ? [lightAccent, vividAccent, darkAccent] : [darkAccent, lightAccent, vividAccent];
+        let bestAccent = candidates[0];
+        let bestContrast = 0;
+
+        for (const candidate of candidates) {
+            const contrast = getContrastRatio(bodyColor, candidate);
+            if (contrast > bestContrast) {
+                bestContrast = contrast;
+                bestAccent = candidate;
+            }
+        }
+
+        return bestAccent;
+    }
+
+    function createFaceStyle() {
+        const mood = CONFIG.bee.mood;
+        const isSmiling = Math.random() < mood.smileChance;
+        const bigSmile = isSmiling && Math.random() < mood.bigSmileChance;
+
+        return {
+            mouthStyle: isSmiling ? (bigSmile ? 'big-smile' : 'smile') : 'flat',
+            hasEyebrows: Math.random() < mood.eyebrowChance,
+            hasSunglasses: Math.random() < mood.sunglassesChance,
+            hasBlush: isSmiling && Math.random() < mood.blushChance,
+        };
+    }
+
+    function getBeeModelScale() {
+        return 0.65 * (CONFIG.bee && CONFIG.bee.scaleMultiplier ? CONFIG.bee.scaleMultiplier : 1) * (CONFIG.globalScale || 1);
+    }
+
+    function getBeeBodyDepth() {
+        return 1.1 * getBeeModelScale();
+    }
+
+    function getHiveCellDepth(hexRadius) {
+        return Math.max(hexRadius * 1.3, getBeeBodyDepth() * 1.18);
+    }
+
+    function getBeeGlowIntensity() {
+        return THREE.MathUtils.clamp(0.12 + (CONFIG.bee.colorSaturation - 1) * 0.28, 0.08, 0.34);
+    }
+
+    function getAutoWingColor(bodyColor) {
+        const hsl = { h: 0, s: 0, l: 0 };
+        bodyColor.getHSL(hsl);
+        return new THREE.Color().setHSL(
+            (hsl.h + 0.5) % 1,
+            THREE.MathUtils.clamp(0.28 + hsl.s * 0.35, 0.18, 0.72),
+            hsl.l > 0.58 ? 0.28 : 0.86
+        );
+    }
+
+    function getWingColor(bodyColor) {
+        if (CONFIG.bee.wingColorMode === 'auto') {
+            return getAutoWingColor(bodyColor);
+        }
+        return new THREE.Color(CONFIG.bee.wingDefaultColor);
+    }
+
+    function getGrassColor() {
+        return new THREE.Color().setHSL(CONFIG.world.grassHue, 0.52, 0.34);
+    }
+
+    function getTreePalette() {
+        return [
+            new THREE.Color().setHSL(CONFIG.world.treeHue, 0.48, 0.28),
+            new THREE.Color().setHSL(CONFIG.world.treeHue, 0.52, 0.34),
+            new THREE.Color().setHSL(CONFIG.world.treeHue, 0.55, 0.22),
+            new THREE.Color().setHSL(CONFIG.world.treeHue, 0.46, 0.40),
+            new THREE.Color().setHSL(CONFIG.world.treeHue, 0.44, 0.46),
+        ];
+    }
+
+    function makeStageTopTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1024;
+        canvas.height = 768;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#cc8a47';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = 'rgba(110, 63, 24, 0.55)';
+        ctx.lineWidth = 18;
+        ctx.strokeRect(54, 54, canvas.width - 108, canvas.height - 108);
+
+        ctx.fillStyle = 'rgba(248, 223, 181, 0.94)';
+        ctx.strokeStyle = 'rgba(120, 67, 24, 0.9)';
+        ctx.lineWidth = 24;
+        ctx.lineJoin = 'round';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 270px Segoe UI';
+        ctx.strokeText('STATE', canvas.width * 0.5, canvas.height * 0.52);
+        ctx.fillText('STATE', canvas.width * 0.5, canvas.height * 0.52);
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.center.set(0.5, 0.5);
+        texture.rotation = Math.PI;
+        texture.needsUpdate = true;
+        return texture;
+    }
+
+    // create a per-bee face canvas + texture with a draw callback for blinking
+    function makeBeeFace(type, faceStyle) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128; canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        function draw(closed) {
+            ctx.clearRect(0,0,128,128);
+            const baseColor = getBeeTypeColor(type);
+            const faceColors = getFaceFeatureColors(baseColor);
+            const featureColor = faceColors.line;
+            ctx.fillStyle = baseColor.getStyle();
+            ctx.fillRect(0,0,128,128);
+            if (faceStyle.hasBlush) {
+                ctx.fillStyle = 'rgba(255, 205, 225, 0.45)';
+                ctx.beginPath(); ctx.ellipse(28, 84, 11, 7, -0.25, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.ellipse(100, 84, 11, 7, 0.25, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.fillStyle = featureColor.getStyle();
+            if (faceStyle.hasEyebrows) {
+                ctx.strokeStyle = ctx.fillStyle;
+                ctx.lineWidth = 5;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(28, 42);
+                ctx.quadraticCurveTo(40, 34, 52, 40);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(76, 40);
+                ctx.quadraticCurveTo(88, 34, 100, 42);
+                ctx.stroke();
+            }
+            if (faceStyle.hasSunglasses) {
+                ctx.fillStyle = '#050505';
+                ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(25, 48, 28, 18, 7);
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.roundRect(75, 48, 28, 18, 7);
+                ctx.fill();
+                ctx.stroke();
+                ctx.strokeStyle = '#050505';
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.moveTo(53, 57);
+                ctx.lineTo(75, 57);
+                ctx.stroke();
+            } else if (!closed) {
+                ctx.beginPath(); ctx.arc(40, 60, 8, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(88, 60, 8, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = faceColors.eyeHighlight.getStyle();
+                ctx.beginPath(); ctx.arc(37, 57, 1.7, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(85, 57, 1.7, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = featureColor.getStyle();
+            } else {
+                ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 4;
+                ctx.beginPath(); ctx.moveTo(32,60); ctx.lineTo(48,60); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(80,60); ctx.lineTo(96,60); ctx.stroke();
+            }
+            ctx.strokeStyle = ctx.fillStyle;
+            ctx.lineWidth = faceStyle.mouthStyle === 'big-smile' ? 4 : 3;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            if (faceStyle.mouthStyle === 'flat') {
+                ctx.moveTo(49, 86);
+                ctx.lineTo(79, 86);
+            } else if (faceStyle.mouthStyle === 'big-smile') {
+                ctx.arc(64, 80, 19, 0.08 * Math.PI, 0.92 * Math.PI);
+            } else {
+                ctx.arc(64, 85, 15, 0.1*Math.PI, 0.9*Math.PI);
+            }
+            ctx.stroke();
+        }
+        // initial open face
+        draw(false);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        return { canvas, ctx, texture: tex, draw };
+    }
+    class Bee {
+        constructor(scene, index, parkingSpot, hiveApproachSpot = null) {
+            this.index = index;
+            this.type = BEE_TYPES[index % BEE_TYPES.length];
+            this.faceStyle = createFaceStyle();
+            this.group = new THREE.Group();
+            this.velocity = new THREE.Vector3();
+            this.baseSpeed = 11.0;
+            this.targetPos = parkingSpot.clone();
+            this.parkingSpot = parkingSpot.clone();
+            this.hiveApproachSpot = hiveApproachSpot ? hiveApproachSpot.clone() : parkingSpot.clone();
+            this.dummy = new THREE.Object3D();
+            this.parkedInside = true; // start hidden
+            this.hiveTransition = 'parked';
+            this.wasInFormation = false;
+            this.color = getBeePaletteColor(index);
+            this.createModel();
+            scene.add(this.group);
+            this.group.position.copy(this.parkingSpot);
+            this.group.visible = false;
+        }
+        createModel(){
+            const faceObj = makeBeeFace(this.type, this.faceStyle);
+            const faceTex = faceObj.texture;
+            const sideCol = this.color;
+            const stripeCol = getBeeAccentColor(sideCol, this.type === 'ninja' || this.type === 'photon');
+            const glow = getBeeGlowIntensity();
+            const mats = [
+                new THREE.MeshStandardMaterial({ color: sideCol, emissive: sideCol, emissiveIntensity: glow }),
+                new THREE.MeshStandardMaterial({ color: sideCol, emissive: sideCol, emissiveIntensity: glow }),
+                new THREE.MeshStandardMaterial({ color: sideCol, emissive: sideCol, emissiveIntensity: glow }),
+                new THREE.MeshStandardMaterial({ color: sideCol, emissive: sideCol, emissiveIntensity: glow }),
+                new THREE.MeshStandardMaterial({ map: faceTex }),
+                new THREE.MeshStandardMaterial({ color: sideCol, emissive: sideCol, emissiveIntensity: glow })
+            ];
+            this.bodyMaterials = mats;
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.8,0.8,1.1), mats);
+            this.group.add(body);
+            const stripeGeo = new THREE.BoxGeometry(0.82, 0.82, 0.15);
+            const stripeMat = new THREE.MeshStandardMaterial({ color: stripeCol });
+            this.stripeMaterial = stripeMat;
+            const s1 = new THREE.Mesh(stripeGeo, stripeMat); s1.position.z = 0.0; this.group.add(s1);
+            const s2 = new THREE.Mesh(stripeGeo, stripeMat); s2.position.z = -0.3; this.group.add(s2);
+            const stinger = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.25, 4), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+            stinger.position.z = -0.65; stinger.rotation.x = -Math.PI/2; this.group.add(stinger);
+            const wingGeo = new THREE.PlaneGeometry(0.7, 0.5);
+            const wingColor = getWingColor(sideCol);
+            const wingMatL = new THREE.MeshStandardMaterial({ color: wingColor, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
+            const wingMatR = wingMatL.clone();
+            this.wingMaterials = [wingMatL, wingMatR];
+            this.wingL = new THREE.Mesh(wingGeo, wingMatL); this.wingL.position.set(0.35, 0.45, -0.1); this.wingL.rotation.x = Math.PI/2; this.group.add(this.wingL);
+            this.wingR = new THREE.Mesh(wingGeo, wingMatR); this.wingR.position.set(-0.35, 0.45, -0.1); this.wingR.rotation.x = Math.PI/2; this.group.add(this.wingR);
+            // base model scale (tunable) then apply configured multiplier so bees match hex cells
+            this.group.scale.setScalar(getBeeModelScale());
+            // store face object for blink updates
+            this._faceObj = faceObj;
+            // blink state
+            this._nextBlink = Date.now() + 1000 + Math.random()*4000;
+            this._blinkingUntil = 0;
+        }
+        updateVisuals() {
+            const sideCol = getBeePaletteColor(this.index);
+            const glow = getBeeGlowIntensity();
+            this.color = sideCol;
+            if (this.bodyMaterials) {
+                for (let i = 0; i < this.bodyMaterials.length; i++) {
+                    if (i === 4) continue;
+                    this.bodyMaterials[i].color.copy(sideCol);
+                    this.bodyMaterials[i].emissive.copy(sideCol);
+                    this.bodyMaterials[i].emissiveIntensity = glow;
+                }
+            }
+            if (this.stripeMaterial) {
+                this.stripeMaterial.color.copy(getBeeAccentColor(sideCol, this.type === 'ninja' || this.type === 'photon'));
+            }
+            if (this.wingMaterials) {
+                const wingColor = getWingColor(sideCol);
+                for (const wingMaterial of this.wingMaterials) {
+                    wingMaterial.color.copy(wingColor);
+                }
+            }
+            if (this._faceObj) {
+                this._faceObj.draw(this._blinkingUntil > 0);
+                this._faceObj.texture.needsUpdate = true;
+            }
+        }
+        update(dt, formationPos) {
+            const wantsFormation = !!formationPos;
+            const transitionThreshold = 0.32 * (CONFIG.globalScale || 1);
+
+            if (wantsFormation && !this.wasInFormation) {
+                if (this.parkedInside) {
+                    this.group.visible = true;
+                    this.parkedInside = false;
+                    this.hiveTransition = 'exiting';
+                } else if (this.group.position.distanceTo(this.hiveApproachSpot) < transitionThreshold * 2.1) {
+                    this.hiveTransition = 'exiting';
+                } else {
+                    this.hiveTransition = 'formation';
+                }
+            } else if (!wantsFormation && this.wasInFormation) {
+                this.hiveTransition = 'approaching';
+            }
+
+            if (formationPos) {
+                if (this.hiveTransition === 'exiting') {
+                    this.targetPos = this.hiveApproachSpot;
+                    if (this.group.position.distanceTo(this.hiveApproachSpot) < transitionThreshold) {
+                        this.hiveTransition = 'formation';
+                    }
+                } else {
+                    this.targetPos = formationPos;
+                    this.hiveTransition = 'formation';
+                }
+            } else {
+                if (this.hiveTransition === 'approaching') {
+                    this.targetPos = this.hiveApproachSpot;
+                    if (this.group.position.distanceTo(this.hiveApproachSpot) < transitionThreshold) {
+                        this.hiveTransition = 'docking';
+                    }
+                } else {
+                    this.targetPos = this.parkingSpot;
+                    if (this.hiveTransition !== 'parked') {
+                        this.hiveTransition = 'docking';
+                    }
+                }
+            }
+            const dist = this.group.position.distanceTo(this.targetPos);
+            let speed = this.baseSpeed * CONFIG.bee.speedMultiplier;
+            const isHiveTransit = this.hiveTransition !== 'formation' && this.hiveTransition !== 'parked';
+            const isLongFormationFlight = !!formationPos && dist > CONFIG.bee.arrivalThreshold * 2.6;
+            if (isHiveTransit || isLongFormationFlight) {
+                speed *= CONFIG.bee.transitSpeedMultiplier;
+            }
+            if (dist < CONFIG.bee.arrivalThreshold) {
+                const slowRatio = THREE.MathUtils.clamp(dist / CONFIG.bee.arrivalThreshold, 0.22, 1);
+                speed *= slowRatio;
+            }
+            const steeringAlpha = 1 - Math.pow(1 - CONFIG.bee.steeringSmoothness, dt * 60);
+            const rotationAlpha = 1 - Math.pow(1 - CONFIG.bee.rotationSmoothness, dt * 60);
+            if (dist > 0.08) {
+                const dir = new THREE.Vector3().subVectors(this.targetPos, this.group.position).normalize();
+                const desired = dir.multiplyScalar(speed);
+                this.velocity.lerp(desired, steeringAlpha);
+            } else {
+                this.velocity.multiplyScalar(Math.pow(0.8, dt * 60));
+            }
+            this.group.position.addScaledVector(this.velocity, dt);
+            if (!formationPos && this.hiveTransition === 'docking' && dist < 0.4) {
+                this.group.visible = false;
+                this.parkedInside = true;
+                this.hiveTransition = 'parked';
+                this.velocity.set(0,0,0);
+            }
+            const isFormationFacing = formationPos && this.hiveTransition === 'formation';
+            if (isFormationFacing) {
+                this.dummy.position.copy(this.group.position);
+                this.dummy.lookAt(CONFIG.bee.faceCameraInFormation ? CONFIG.viewer : CONFIG.audience);
+                this.group.quaternion.slerp(this.dummy.quaternion, rotationAlpha);
+            } else if (this.velocity.lengthSq() > 0.001) {
+                const lookPos = this.group.position.clone().add(this.velocity);
+                this.dummy.position.copy(this.group.position);
+                this.dummy.lookAt(lookPos);
+                this.group.quaternion.slerp(this.dummy.quaternion, rotationAlpha);
+            }
+            const t = Date.now() * 0.02 * CONFIG.bee.speedMultiplier;
+            if (this.wingL && this.wingR) {
+                this.wingL.rotation.y = Math.sin(t) * 0.6;
+                this.wingR.rotation.y = -Math.sin(t) * 0.6;
+            }
+            // blinking: start blink at _nextBlink, last short duration
+            const now = Date.now();
+            if (now >= this._nextBlink && this._blinkingUntil === 0) {
+                // start blink
+                this._faceObj.draw(true);
+                this._faceObj.texture.needsUpdate = true;
+                this._blinkingUntil = now + (80 + Math.random()*160);
+            }
+            if (this._blinkingUntil > 0 && now >= this._blinkingUntil) {
+                // end blink
+                this._faceObj.draw(false);
+                this._faceObj.texture.needsUpdate = true;
+                this._blinkingUntil = 0;
+                this._nextBlink = now + 1200 + Math.random()*4000;
+            }
+            this.wasInFormation = wantsFormation;
+        }
+    }
+
+    // --- Decorative Tree (copied/adapted from ref-code/bee-v3.html)
+    class Tree {
+        constructor(scene, x, z, options = {}) {
+            this.group = new THREE.Group();
+            const type = Math.floor(Math.random() * 5);
+            this.type = type;
+            this.fogBlend = THREE.MathUtils.clamp(options.fogBlend ?? 0, 0, 0.45);
+            this.backLayerStrength = THREE.MathUtils.clamp(options.backLayerStrength ?? 0, 0, 1);
+            this.parallaxStrength = THREE.MathUtils.clamp(options.parallaxStrength ?? 0, 0, 0.18);
+            this.fogColor = scene.fog ? scene.fog.color.clone() : new THREE.Color(0x87CEEB);
+            this.trunkBaseColor = new THREE.Color(0x5D4037);
+            this.basePosition = new THREE.Vector3(x, CONFIG.world.groundLevel, z);
+            const trunkGeo = new THREE.CylinderGeometry(0.3, 0.5, 2.5, 8);
+            const trunkMat = new THREE.MeshStandardMaterial({ color: this.trunkBaseColor.clone() });
+            this.trunkMat = trunkMat;
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.y = 1.25;
+            const trunkHeightMultiplier = Math.max(0.8, options.trunkHeightMultiplier ?? 1);
+            trunk.scale.y = trunkHeightMultiplier;
+            trunk.position.y *= trunkHeightMultiplier;
+            this.group.add(trunk);
+
+            const treePalette = getTreePalette();
+            const foliageMat = new THREE.MeshStandardMaterial({ 
+                color: treePalette[type],
+                flatShading: true 
+            });
+            this.foliageMat = foliageMat;
+
+            const foliage = (type % 2 === 0) 
+                ? new THREE.Mesh(new THREE.SphereGeometry(1.5, 8, 8), foliageMat)
+                : new THREE.Mesh(new THREE.ConeGeometry(1.8, 4, 8), foliageMat);
+            const foliageWidthMultiplier = Math.max(0.8, options.foliageWidthMultiplier ?? 1);
+            const foliageHeightMultiplier = Math.max(0.8, options.foliageHeightMultiplier ?? 1);
+            foliage.scale.set(foliageWidthMultiplier, foliageHeightMultiplier, foliageWidthMultiplier);
+            foliage.position.y = 3.5 * trunkHeightMultiplier + (foliageHeightMultiplier - 1) * 0.45;
+            this.group.add(foliage);
+
+            this.group.position.copy(this.basePosition);
+            const scaleMultiplier = Math.max(0.4, options.scaleMultiplier ?? 1);
+            const bigRatio = (CONFIG.world && typeof CONFIG.world.treeBigRatio === 'number') ? CONFIG.world.treeBigRatio : 0.5;
+            const isBig = Math.random() < THREE.MathUtils.clamp(bigRatio, 0, 1);
+            const scale = isBig ? (1.8 + Math.random()) * 2.2 : 0.7 + Math.random() * 0.8;
+            this.group.scale.setScalar(scale * scaleMultiplier);
+            this.updateFoliageColor();
+            scene.add(this.group);
+        }
+        updateFoliageColor() {
+            if (!this.foliageMat) return;
+            const treePalette = getTreePalette();
+            const coolMistColor = this.fogColor.clone().lerp(new THREE.Color(0xb9d8ef), 0.35);
+            const foliageColor = treePalette[this.type]
+                .clone()
+                .lerp(coolMistColor, this.fogBlend + this.backLayerStrength * 0.12);
+            const foliageHsl = { h: 0, s: 0, l: 0 };
+            foliageColor.getHSL(foliageHsl);
+            foliageColor.setHSL(
+                foliageHsl.h,
+                THREE.MathUtils.clamp(foliageHsl.s * (1 - this.backLayerStrength * 0.22), 0.12, 1),
+                THREE.MathUtils.clamp(foliageHsl.l + this.backLayerStrength * 0.015, 0, 1)
+            );
+            this.foliageMat.color.copy(foliageColor);
+            if (this.trunkMat) {
+                this.trunkMat.color.copy(this.trunkBaseColor.clone().lerp(this.fogColor, this.fogBlend * 0.4 + this.backLayerStrength * 0.05));
+            }
+        }
+        updateParallax(cameraPosition, focusPoint) {
+            if (!this.group || this.parallaxStrength <= 0) return;
+            const cameraDeltaX = cameraPosition.x - focusPoint.x;
+            const cameraDeltaZ = cameraPosition.z - focusPoint.z;
+            this.group.position.x = this.basePosition.x + cameraDeltaX * this.parallaxStrength;
+            this.group.position.z = this.basePosition.z + cameraDeltaZ * this.parallaxStrength * 0.1;
+        }
+    }
+
+    // --- Decorative Flower (adapted)
+    class Flower {
+        constructor(scene, x, z, options = {}) {
+            this.group = new THREE.Group();
+            this.reservedBy = null; this.reservedAt = 0;
+            this.maxNectar = 14; this.nectar = this.maxNectar;
+            const scaleMultiplier = Math.max(0.1, options.scaleMultiplier ?? 1);
+            const heightMultiplier = Math.max(0.75, options.heightMultiplier ?? 1);
+            const baseHex = CONFIG.world.flowerColors[Math.floor(Math.random() * CONFIG.world.flowerColors.length)];
+            const petalColor = new THREE.Color(baseHex);
+            petalColor.getHSL(petalColor);
+            petalColor.offsetHSL((Math.random() - 0.5) * 0.10, (Math.random() - 0.5) * 0.18, (Math.random() - 0.5) * 0.22);
+            const bloomRatio = (CONFIG.world && typeof CONFIG.world.flowerBloomRatio === 'number') ? CONFIG.world.flowerBloomRatio : 0.8;
+            this.isBloomed = Math.random() < THREE.MathUtils.clamp(bloomRatio, 0, 1);
+
+            const stemGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.5);
+            const stemMat = new THREE.MeshStandardMaterial({ color: 0x228B22 });
+            const stem = new THREE.Mesh(stemGeo, stemMat); stem.position.y = 0.25; this.group.add(stem);
+
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x1f7a1f, roughness: 0.9 });
+            const leafGeo = new THREE.SphereGeometry(0.12, 10, 10);
+            const leaf = new THREE.Mesh(leafGeo, leafMat); leaf.position.set(0.12, 0.18, 0.08); leaf.scale.set(1.8,0.6,1.0); leaf.rotation.z = 0.6; this.group.add(leaf);
+            const leaf2 = new THREE.Mesh(leafGeo, leafMat); leaf2.position.set(-0.12, 0.14, -0.06); leaf2.scale.set(1.7,0.55,1.0); leaf2.rotation.z = -0.75; leaf2.rotation.y = 0.25; this.group.add(leaf2);
+
+            this.petalGroup = new THREE.Group(); this.petalGroup.position.y = 0.52;
+            const petalMat = new THREE.MeshStandardMaterial({ color: petalColor, roughness: 0.65, metalness: 0.0 });
+            if (this.isBloomed) {
+                const petalGeo = new THREE.SphereGeometry(0.13, 10, 10);
+                const petalCount = 6 + Math.floor(Math.random() * 3);
+                for (let i = 0; i < petalCount; i++) {
+                    const a = (i / petalCount) * Math.PI * 2;
+                    const p = new THREE.Mesh(petalGeo, petalMat);
+                    p.position.set(Math.cos(a) * 0.18, 0, Math.sin(a) * 0.18);
+                    p.scale.set(1.9, 0.55, 1.3); p.rotation.y = a; this.petalGroup.add(p);
+                }
+                const cup = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), petalMat);
+                cup.scale.set(1.4, 0.25, 1.4); cup.position.y = -0.03; this.petalGroup.add(cup);
+            } else {
+                const budMat = new THREE.MeshStandardMaterial({ color: petalColor.clone().offsetHSL(0, -0.1, -0.12), roughness: 0.75 });
+                const bud = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.30, 10), budMat); bud.position.y = 0.02; bud.rotation.x = Math.PI; this.petalGroup.add(bud);
+            }
+            this.group.add(this.petalGroup);
+
+            const hsl = { h: 0, s: 0, l: 0 }; petalColor.getHSL(hsl);
+            const centerColor = new THREE.Color().setHSL((hsl.h + 0.5) % 1, Math.min(1, Math.max(0.75, hsl.s)), (hsl.l > 0.55) ? 0.35 : 0.75);
+            const centerMat = new THREE.MeshStandardMaterial({ color: centerColor, emissive: centerColor.clone().multiplyScalar(0.35), emissiveIntensity: 0.8, roughness: 0.35 });
+            this.center = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 12), centerMat); this.center.position.y = 0.56; this.group.add(this.center);
+            const ringMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.7 });
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 10, 18), ringMat); ring.position.y = 0.56; ring.rotation.x = Math.PI / 2; this.group.add(ring);
+
+            this.group.position.set(x, CONFIG.world.groundLevel, z);
+            const baseScale = (CONFIG.world && typeof CONFIG.world.flowerScale === 'number') ? CONFIG.world.flowerScale : 1.0;
+            const jitter = 0.92 + Math.random() * 0.18;
+            const finalScale = Math.max(0.1, baseScale) * jitter * scaleMultiplier;
+            this.group.scale.set(finalScale, finalScale * heightMultiplier, finalScale);
+            scene.add(this.group);
+        }
+        harvest() {
+            if (this.nectar > 0) { this.nectar--; if (this.nectar === 0) { if (this.petalGroup) this.petalGroup.scale.set(0.55, 0.25, 0.55); if (this.center && this.center.material && this.center.material.emissive) { this.center.material.emissiveIntensity = 0.25; } } return true; } return false;
+        }
+    }
+
+    // -- Honeycomb cell (decorative wall)
+    class HoneycombCell extends THREE.Mesh {
+        constructor(x,y,z){
+            super(new THREE.CylinderGeometry(0.9,0.9,0.4,6), new THREE.MeshStandardMaterial({color:0xFFD700}));
+            this.rotateX(Math.PI/2); this.position.set(x,y,z);
+        }
+    }
+
+    // -- App
+    class App {
+        constructor(){
+            // decide required bee count based on longest sequence word pixel count
+            const sequenceWords = ['HELLO','SONGKRAN','THAILAND'];
+            let maxFilled = 0;
+            for (const w of sequenceWords) {
+                const g = wordToGrid(w);
+                let c = 0;
+                for (let r=0;r<g.length;r++) for (let k=0;k<g[r].length;k++) c += g[r][k] ? 1 : 0;
+                if (c > maxFilled) maxFilled = c;
+            }
+            this.beeCount = Math.max(CONFIG.beeCount, maxFilled);
+
+            this.renderer = new THREE.WebGLRenderer({antialias:true, powerPreference: 'high-performance'});
+            // clamp devicePixelRatio for performance on high-DPR devices
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CONFIG.performance.dprCap));
+            this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+            // make the canvas behave as a block element and avoid touch scrolling conflicts
+            this.renderer.domElement.style.display = 'block';
+            this.renderer.domElement.style.touchAction = 'none';
+            document.body.appendChild(this.renderer.domElement);
+            this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x87CEEB);
+            // subtle distance fog to match background sky color
+            this.scene.fog = new THREE.Fog(0x87CEEB, CONFIG.world.fogNear, CONFIG.world.fogFar);
+            this.camera = new THREE.PerspectiveCamera(65, window.innerWidth/window.innerHeight, 0.1, 500);
+            // place camera in front of the stage looking inward so formation reads clearly
+            // Do NOT scale the camera offset by CONFIG.globalScale — keep screen framing consistent
+            const S_cam = 1; // use unscaled offsets so objects scale visually
+            const fc = CONFIG.formation.center;
+            // compute camera distance so the longest word fits comfortably in view
+            // determine longest word width in grid columns
+            let maxCols = 0;
+            for (const w of sequenceWords) {
+                const g = wordToGrid(w);
+                if (g && g[0] && g[0].length > maxCols) maxCols = g[0].length;
+            }
+            const spacing = CONFIG.bee.formationSpacing;
+            const margin = 1.25; // extra room around the word
+            const worldWidth = Math.max(1, (maxCols - 1)) * spacing * margin;
+            const worldHeight = Math.max(1, (6 - 1)) * spacing * margin;
+            // store for later resizing adjustments
+            this._formationDims = { maxCols, worldWidth, worldHeight };
+            const aspect = window.innerWidth / window.innerHeight;
+            const vFov = (this.camera.fov * Math.PI) / 180.0;
+            const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+            const hDist = (worldWidth * 0.5) / Math.tan(hFov / 2);
+            const vDist = (worldHeight * 0.5) / Math.tan(vFov / 2);
+            const distance = Math.max(hDist, vDist) + (6 * (CONFIG.globalScale || 1));
+            // place camera further back and slightly higher for improved readability
+            this.camera.position.set(fc.x, fc.y + 6 * S_cam, fc.z - distance);
+            this.controls = new OrbitControls(this.camera, this.renderer.domElement); this.controls.enableDamping = true;
+            this.controls.maxPolarAngle = Math.PI / 2 - 0.012;
+            this.controls.target.copy(this.getCameraFocusPoint());
+            this.clampCameraAboveGround();
+            this.controls.update();
+            // ensure camera is fit to formation initially and when viewport changes
+            // also apply responsive bee scaling so bees remain visible on small screens
+            this._respScale = 1.0;
+            this.fitCameraToFormation = (mode = 'initial') => {
+                const dims = this._formationDims || { maxCols: 1, worldWidth: 1, worldHeight: 1 };
+                const spacing = CONFIG.bee.formationSpacing;
+                const margin = 1.25;
+                const baseWorldWidth = dims.worldWidth || Math.max(1, (dims.maxCols - 1)) * spacing * margin;
+                const baseWorldHeight = dims.worldHeight || Math.max(1, (6 - 1)) * spacing * margin;
+                const aspect = window.innerWidth / window.innerHeight;
+                const isNonDesktop = CONFIG.device.isTouchDevice || window.innerWidth < 900;
+                const narrowWidth = window.innerWidth < 720 || (window.innerWidth / window.innerHeight) < 0.6;
+                const compactLandscape = isNonDesktop && window.innerWidth > window.innerHeight;
+                const tabletLandscape = compactLandscape && window.innerWidth >= 900;
+                const overviewFraming = tabletLandscape ? this.getOverviewFraming(mode) : null;
+                const worldWidth = overviewFraming ? Math.max(baseWorldWidth, overviewFraming.width) : baseWorldWidth;
+                const worldHeight = overviewFraming ? Math.max(baseWorldHeight, overviewFraming.height) : baseWorldHeight;
+                const vFov = (this.camera.fov * Math.PI) / 180.0;
+                const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+                const hDist = (worldWidth * 0.5) / Math.tan(hFov / 2);
+                const vDist = (worldHeight * 0.5) / Math.tan(vFov / 2);
+                let distance = Math.max(hDist, vDist) + (6 * (CONFIG.globalScale || 1));
+                const focusPoint = overviewFraming ? overviewFraming.focus : this.getCameraFocusPoint(mode);
+                let cameraYOffset = 6;
+                if (isNonDesktop) {
+                    if (mode === 'initial') {
+                        distance *= tabletLandscape ? 1.08 : (compactLandscape ? 0.58 : 0.58);
+                        cameraYOffset = tabletLandscape ? 7.2 : (compactLandscape ? 1.65 : 1.8);
+                    } else {
+                        distance *= tabletLandscape ? 1.04 : (compactLandscape ? 0.62 : 0.62);
+                        cameraYOffset = tabletLandscape ? 6.4 : (compactLandscape ? 1.95 : 2.2);
+                    }
+                } else if (narrowWidth) {
+                    distance *= 0.66;
+                }
+                this.camera.position.set(focusPoint.x, focusPoint.y + cameraYOffset, focusPoint.z - distance);
+                // responsive bee scaling: increase bee model scale on small viewports
+                let responsiveScale = 1.0;
+                if (window.innerWidth < 420) responsiveScale = 1.9;
+                else if (window.innerWidth < 720) responsiveScale = 1.35;
+                else responsiveScale = 1.0;
+                const prev = this._respScale || 1.0;
+                if (Math.abs(responsiveScale - prev) > 0.01) {
+                    const ratio = responsiveScale / prev;
+                    if (this.bees && this.bees.length) {
+                        for (let b of this.bees) {
+                            b.group.scale.multiplyScalar(ratio);
+                        }
+                    }
+                    this._respScale = responsiveScale;
+                }
+                if (this.controls) this.controls.target.copy(focusPoint);
+                this.clampCameraAboveGround();
+                if (this.controls) this.controls.update();
+                this.camera.updateProjectionMatrix();
+            };
+            this.clock = new THREE.Clock();
+            this.bees = [];
+            this.cells = [];
+            this.currentTargets = null;
+            this.isPaused = false;
+            this.hasUserCameraInteraction = false;
+            this.gui = null;
+            this.mobilePauseBtn = document.getElementById('mobilePauseBtn');
+            this.mobileResetViewBtn = document.getElementById('mobileResetViewBtn');
+            this.mobileLandscapeGate = document.getElementById('mobileLandscapeGate');
+            this.initScene();
+            this.initBees(this.beeCount);
+            this.initGui();
+            this.initUiControls();
+            requestAnimationFrame(() => this.updateOrientationGate());
+            window.addEventListener('resize', ()=>this.onResize());
+            window.addEventListener('orientationchange', ()=>this.onResize());
+            this.controls.addEventListener('start', () => {
+                this.hasUserCameraInteraction = true;
+            });
+            document.addEventListener('keydown', (event) => {
+                if (event.code !== 'Space') return;
+                const activeElement = document.activeElement;
+                const tag = activeElement && activeElement.tagName ? activeElement.tagName.toLowerCase() : '';
+                const isEditable = tag === 'input' || tag === 'textarea' || tag === 'select' || (activeElement && activeElement.isContentEditable);
+                if (isEditable) return;
+                if (this.gui && activeElement instanceof HTMLElement && this.gui.domElement.contains(activeElement)) {
+                    activeElement.blur();
+                }
+                event.preventDefault();
+                event.stopPropagation();
+                this.togglePause();
+            }, true);
+            // initial fit to account for current aspect/device
+            this.fitCameraToFormation('initial');
+            this.animate();
+            this.runSequence(sequenceWords);
+        }
+        initUiControls() {
+            if (this.mobilePauseBtn) {
+                this.mobilePauseBtn.addEventListener('click', () => {
+                    this.togglePause();
+                });
+            }
+            if (this.mobileResetViewBtn) {
+                this.mobileResetViewBtn.addEventListener('click', () => {
+                    this.resetMobileView();
+                });
+            }
+            this.updatePauseUi();
+            this.updateOrientationGate();
+            this.updateMobileUiLayout();
+        }
+        initGui() {
+            this.gui = new GUI({ title: 'Controls' });
+            this.gui.domElement.classList.add('mobile-ui');
+            const guiConfig = CONFIG.gui;
+            const fogFolder = this.gui.addFolder('Fog');
+            fogFolder.add(CONFIG.world, 'fogNear', guiConfig.fog.nearMin, guiConfig.fog.nearMax, guiConfig.fog.step).name('Near').onChange((value) => {
+                const nextNear = Math.min(value, CONFIG.world.fogFar - 1);
+                CONFIG.world.fogNear = nextNear;
+                this.scene.fog.near = nextNear;
+            });
+            fogFolder.add(CONFIG.world, 'fogFar', guiConfig.fog.farMin, guiConfig.fog.farMax, guiConfig.fog.step).name('Far').onChange((value) => {
+                const nextFar = Math.max(value, CONFIG.world.fogNear + 1);
+                CONFIG.world.fogFar = nextFar;
+                this.scene.fog.far = nextFar;
+            });
+
+            const beeFolder = this.gui.addFolder('Bee Color');
+            beeFolder.add(
+                CONFIG.bee,
+                'colorSaturation',
+                guiConfig.beeColor.saturationMin,
+                guiConfig.beeColor.saturationMax,
+                guiConfig.beeColor.saturationStep
+            ).name('Saturation').onChange(() => {
+                this.refreshBeeVisuals();
+            });
+
+            const wingsFolder = this.gui.addFolder('Wings Color');
+            wingsFolder.add(CONFIG.bee, 'wingColorMode', guiConfig.wings.modes).name('Mode').onChange(() => {
+                this.refreshBeeVisuals();
+            });
+            wingsFolder.addColor(CONFIG.bee, 'wingDefaultColor').name('Default Color').onChange(() => {
+                if (CONFIG.bee.wingColorMode === 'default') {
+                    this.refreshBeeVisuals();
+                }
+            });
+
+            const environmentFolder = this.gui.addFolder('Environment');
+            environmentFolder.add(
+                CONFIG.world,
+                'treeHue',
+                guiConfig.environment.treeHueMin,
+                guiConfig.environment.treeHueMax,
+                guiConfig.environment.hueStep
+            ).name('Tree Color').onChange(() => {
+                this.refreshTreeColors();
+            });
+            environmentFolder.add(
+                CONFIG.world,
+                'grassHue',
+                guiConfig.environment.grassHueMin,
+                guiConfig.environment.grassHueMax,
+                guiConfig.environment.hueStep
+            ).name('Grass Color').onChange(() => {
+                this.refreshGroundColor();
+            });
+
+            const actionFolder = this.gui.addFolder('Actions');
+            actionFolder.add({ reset: () => location.reload() }, 'reset').name('Reset');
+
+            if (guiConfig.startClosed) this.gui.close();
+            this.updateMobileUiLayout();
+        }
+        refreshBeeVisuals() {
+            for (const bee of this.bees) {
+                bee.updateVisuals();
+            }
+        }
+        refreshTreeColors() {
+            for (const tree of this.trees) {
+                tree.updateFoliageColor();
+            }
+        }
+        refreshGroundColor() {
+            if (this.groundMaterial) {
+                this.groundMaterial.color.copy(getGrassColor());
+            }
+        }
+        getOverviewFraming(mode = 'interactive') {
+            const scale = CONFIG.globalScale || 1;
+            const dims = this._formationDims || { worldWidth: 1, worldHeight: 1 };
+            let minX = Infinity;
+            let maxX = -Infinity;
+            let minY = Infinity;
+            let maxY = -Infinity;
+            let minZ = Infinity;
+            let maxZ = -Infinity;
+
+            const expand = (x, y, z, padX = 0, padY = 0, padZ = 0) => {
+                minX = Math.min(minX, x - padX);
+                maxX = Math.max(maxX, x + padX);
+                minY = Math.min(minY, y - padY);
+                maxY = Math.max(maxY, y + padY);
+                minZ = Math.min(minZ, z - padZ);
+                maxZ = Math.max(maxZ, z + padZ);
+            };
+
+            const stageCenter = this.stage ? this.stage.position : CONFIG.formation.center;
+            const stageHalfWidth = 6 * scale;
+            const stageHalfHeight = 1.6 * scale;
+            const stageHalfDepth = 4 * scale;
+            expand(stageCenter.x, stageCenter.y + 0.4 * scale, stageCenter.z, stageHalfWidth, stageHalfHeight, stageHalfDepth);
+
+            if (this.cells && this.cells.length) {
+                for (const cell of this.cells) {
+                    expand(cell.position.x, cell.position.y, cell.position.z, 1.1 * scale, 1.1 * scale, 0.8 * scale);
+                }
+            } else {
+                expand(CONFIG.hiveCenter.x, CONFIG.hiveCenter.y + 4 * scale, CONFIG.hiveCenter.z, 10 * scale, 8 * scale, 2 * scale);
+            }
+
+            if (this.currentTargets && this.currentTargets.some(Boolean)) {
+                for (const target of this.currentTargets) {
+                    if (!target) continue;
+                    expand(target.x, target.y, target.z, 0.8 * scale, 0.8 * scale, 0.6 * scale);
+                }
+            } else {
+                expand(
+                    CONFIG.formation.center.x,
+                    CONFIG.formation.center.y,
+                    CONFIG.formation.center.z,
+                    Math.max(3 * scale, (dims.worldWidth || 1) * 0.5),
+                    Math.max(2 * scale, (dims.worldHeight || 1) * 0.5),
+                    0.8 * scale,
+                );
+            }
+
+            const width = Math.max(8 * scale, maxX - minX);
+            const height = Math.max(6 * scale, maxY - minY);
+            const depth = Math.max(4 * scale, maxZ - minZ);
+            const focus = new THREE.Vector3(
+                (minX + maxX) * 0.5,
+                THREE.MathUtils.lerp(minY, maxY, mode === 'initial' ? 0.34 : 0.42),
+                THREE.MathUtils.lerp(minZ, maxZ, mode === 'initial' ? 0.5 : 0.56),
+            );
+
+            return {
+                focus,
+                width: width * 1.14,
+                height: Math.max(height * 1.2, (dims.worldHeight || height) * 1.05),
+                depth,
+            };
+        }
+        getCameraFocusPoint(mode = 'interactive') {
+            const focus = CONFIG.formation.center.clone();
+            const isNonDesktop = CONFIG.device.isTouchDevice || window.innerWidth < 900;
+            if (!isNonDesktop) {
+                return focus;
+            }
+
+            const scale = CONFIG.globalScale || 1;
+            const groundBiasY = CONFIG.world.groundLevel + 2.0 * scale;
+            const compactLandscape = window.innerWidth > window.innerHeight;
+            const tabletLandscape = compactLandscape && window.innerWidth >= 900;
+            const hiveCenter = CONFIG.hiveCenter || new THREE.Vector3(0, CONFIG.world.groundLevel + 2 * scale, focus.z + 12 * scale);
+            if (tabletLandscape) {
+                return this.getOverviewFraming(mode).focus;
+            }
+            if (mode === 'initial') {
+                focus.y = compactLandscape ? groundBiasY : (groundBiasY + 0.35 * scale);
+                focus.z = THREE.MathUtils.lerp(focus.z, hiveCenter.z, compactLandscape ? 0.34 : 0.26);
+            } else {
+                focus.y = compactLandscape ? (groundBiasY + 0.25 * scale) : (groundBiasY + 0.55 * scale);
+                focus.z = THREE.MathUtils.lerp(focus.z, hiveCenter.z, compactLandscape ? 0.28 : 0.2);
+            }
+            return focus;
+        }
+        updateMobileUiLayout() {
+            if (!this.gui || !this.gui.domElement) return;
+            const isNonDesktop = CONFIG.device.isTouchDevice || window.innerWidth < 900;
+            this.gui.domElement.classList.toggle('mobile-ui', isNonDesktop);
+            if (!isNonDesktop) {
+                this.gui.domElement.style.display = '';
+            } else {
+                this.gui.domElement.style.display = 'none';
+            }
+        }
+        resetMobileView() {
+            this.hasUserCameraInteraction = false;
+            if (this.fitCameraToFormation) {
+                this.fitCameraToFormation('initial');
+            }
+            if (this.controls) {
+                this.controls.update();
+            }
+        }
+        clampCameraAboveGround() {
+            if (!this.controls) return;
+            const scale = CONFIG.globalScale || 1;
+            const minTargetY = CONFIG.world.groundLevel + 0.08 * scale;
+            const minCameraY = CONFIG.world.groundLevel + 0.18 * scale;
+            const minCameraAboveTarget = 0.08 * scale;
+
+            if (this.controls.target.y < minTargetY) {
+                this.controls.target.y = minTargetY;
+            }
+            if (this.camera.position.y < minCameraY) {
+                this.camera.position.y = minCameraY;
+            }
+            if (this.camera.position.y < this.controls.target.y + minCameraAboveTarget) {
+                this.camera.position.y = this.controls.target.y + minCameraAboveTarget;
+            }
+        }
+        updateOrientationGate() {
+            if (!this.mobileLandscapeGate) return;
+            const isNonDesktop = CONFIG.device.isTouchDevice || window.innerWidth <= 1024 || window.innerHeight <= 820;
+            const portraitMedia = window.matchMedia('(orientation: portrait)').matches;
+            const isPortrait = portraitMedia || window.innerHeight > window.innerWidth;
+            const shouldGate = isNonDesktop && isPortrait;
+            this.mobileLandscapeGate.classList.toggle('is-visible', shouldGate);
+            this.mobileLandscapeGate.setAttribute('aria-hidden', shouldGate ? 'false' : 'true');
+        }
+        initScene(){
+            // slightly dim ambient + key light so bees stand out against ground/stage
+            this.scene.add(new THREE.AmbientLight(0xffffff,0.6));
+            const sun = new THREE.DirectionalLight(0xffffff,0.9); sun.position.set(50,100,50); this.scene.add(sun);
+            this.groundMaterial = new THREE.MeshStandardMaterial({color:getGrassColor(), roughness: 0.9});
+            const ground = new THREE.Mesh(new THREE.PlaneGeometry(500,500), this.groundMaterial); ground.rotation.x = -Math.PI/2; ground.position.y = CONFIG.world.groundLevel; this.scene.add(ground);
+            // hive bases (left and right) elevated so bees can disappear inside when parked
+            const hiveMat = new THREE.MeshStandardMaterial({ color: 0xcc8844 });
+                const radiusL = 3.2 * (CONFIG.globalScale || 1);
+                const radiusR = 3.6 * (CONFIG.globalScale || 1);
+                const hiveLeft = new THREE.Mesh(new THREE.CylinderGeometry(radiusL, radiusR, CONFIG.hiveHeight, 6), hiveMat.clone());
+                const hiveRight = new THREE.Mesh(new THREE.CylinderGeometry(radiusL, radiusR, CONFIG.hiveHeight, 6), hiveMat.clone());
+                const hiveY = CONFIG.hiveCenter.y + CONFIG.hiveYOffset; // allow raising hive above its center
+                hiveLeft.position.set(CONFIG.hiveCenter.x - 4.2 * (CONFIG.globalScale || 1), hiveY, CONFIG.hiveCenter.z);
+                hiveRight.position.set(CONFIG.hiveCenter.x + 4.2 * (CONFIG.globalScale || 1), hiveY, CONFIG.hiveCenter.z);
+            this.scene.add(hiveLeft, hiveRight);
+
+            // stage platform placed at formation center so bees perform over it (moved forward)
+            const stageSideMaterial = new THREE.MeshStandardMaterial({ color: 0xB3753B, roughness: 0.8 });
+            const stageTopMaterial = new THREE.MeshStandardMaterial({ color: 0xD08B46, roughness: 0.74, map: makeStageTopTexture() });
+            const stageBottomMaterial = new THREE.MeshStandardMaterial({ color: 0x8E582C, roughness: 0.9 });
+            const stage = new THREE.Mesh(
+                new THREE.BoxGeometry(12 * (CONFIG.globalScale||1), 0.8 * (CONFIG.globalScale||1), 8 * (CONFIG.globalScale||1)),
+                [
+                    stageSideMaterial.clone(),
+                    stageSideMaterial.clone(),
+                    stageTopMaterial,
+                    stageBottomMaterial,
+                    stageSideMaterial.clone(),
+                    stageSideMaterial.clone(),
+                ]
+            );
+            // place stage relative to formation center (formation was shifted earlier so bees follow)
+            stage.position.set(CONFIG.formation.center.x, CONFIG.world.groundLevel + 0.4 * (CONFIG.globalScale||1), CONFIG.formation.center.z);
+            stage.receiveShadow = true; this.scene.add(stage);
+            this.stage = stage;
+
+            // place the honeycomb wall behind the hive bases to avoid intersection
+            const safeZBase = CONFIG.hiveCenter.z + (CONFIG.hiveHeight * 0.5) + 0.6;
+            // spawn decorative flowers and trees
+            this.flowers = [];
+            // distribute flowers along Z from the hive area up to the camera
+            const hiveZ = CONFIG.hiveCenter.z;
+            const camZ = this.camera.position.z;
+            const zMin = Math.min(hiveZ, camZ);
+            const zMax = Math.max(hiveZ, camZ);
+            const xRange = (CONFIG.world.flowerSpreadX || 160) * (CONFIG.globalScale || 1);
+            const fgRatio = THREE.MathUtils.clamp(CONFIG.world.flowerForegroundRatio || 0.6, 0, 1);
+            const frontDepth = (CONFIG.world.flowerFrontDepth || CONFIG.world.flowerFrontDepth === 0) ? (CONFIG.world.flowerFrontDepth * (CONFIG.globalScale||1)) : (12 * (CONFIG.globalScale || 1));
+            const minCameraPad = 0.5 * (CONFIG.globalScale || 1);
+            // direction from camera toward hive/stage (positive means increasing Z moves toward hive)
+            const dir = Math.sign(hiveZ - camZ) || 1;
+            // compute front band (from camera inward)
+            let frontStart = camZ + dir * minCameraPad;
+            let frontEnd = camZ + dir * frontDepth;
+            // clamp front band to overall z range
+            frontStart = THREE.MathUtils.clamp(frontStart, zMin, zMax);
+            frontEnd = THREE.MathUtils.clamp(frontEnd, zMin, zMax);
+            const stageRatio = THREE.MathUtils.clamp(CONFIG.world.flowerStageRatio || 0.5, 0, 1);
+            const stageRadius = (CONFIG.world.flowerStageRadius || 10) * (CONFIG.globalScale || 1);
+            const stageSideTallRatio = THREE.MathUtils.clamp(CONFIG.world.flowerStageSideTallRatio || 0, 0, 1);
+            const stageSideBand = THREE.MathUtils.clamp(CONFIG.world.flowerStageSideBand || 0.4, 0.2, 0.8);
+            const apronRatio = THREE.MathUtils.clamp(CONFIG.world.flowerApronRatio || 0, 0, 0.8);
+            const apronDepth = Math.max(6 * (CONFIG.globalScale || 1), (CONFIG.world.flowerApronDepth || 12) * (CONFIG.globalScale || 1));
+            const apronTallRatio = THREE.MathUtils.clamp(CONFIG.world.flowerApronTallRatio || 0, 0, 1);
+            const stageZBand = 6 * (CONFIG.globalScale || 1);
+            const stageCenter = CONFIG.formation.center;
+            // deterministically allocate counts so stage and foreground density is guaranteed
+            const totalFlowers = Math.max(24, Math.round(CONFIG.world.flowerCount * CONFIG.performance.decorDensity));
+            const nStage = Math.round(totalFlowers * stageRatio);
+            const nFront = Math.round((totalFlowers - nStage) * fgRatio);
+            const nRest = totalFlowers - nStage - nFront;
+            const nApron = Math.round(totalFlowers * apronRatio);
+            // create stage-clustered flowers
+            for (let i = 0; i < nStage; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const r = Math.sqrt(Math.random()) * stageRadius; // denser near center
+                const x = stageCenter.x + Math.cos(a) * r;
+                const z = stageCenter.z + (Math.random() - 0.5) * stageZBand;
+                const normalizedSideOffset = Math.abs(x - stageCenter.x) / Math.max(stageRadius, 0.001);
+                const isSideFlower = normalizedSideOffset >= stageSideBand;
+                const isTallSideFlower = isSideFlower && Math.random() < stageSideTallRatio;
+                this.flowers.push(new Flower(this.scene, x, z, isTallSideFlower ? {
+                    scaleMultiplier: 2.6,
+                    heightMultiplier: 1.55,
+                } : undefined));
+            }
+            // create an extra apron of flowers between the front edge of the stage and the camera
+            const stageFrontEdge = stageCenter.z - (4 * (CONFIG.globalScale || 1));
+            const apronNearZ = dir > 0
+                ? Math.max(zMin, stageFrontEdge - apronDepth)
+                : Math.min(zMax, stageFrontEdge + apronDepth);
+            const apronFarZ = stageFrontEdge;
+            const apronXRange = Math.min(xRange * 0.58, stageRadius * 2.2);
+            for (let i = 0; i < nApron; i++) {
+                const edgeBias = Math.pow(Math.random(), 1.45);
+                const z = dir > 0
+                    ? THREE.MathUtils.lerp(apronNearZ, apronFarZ, edgeBias)
+                    : THREE.MathUtils.lerp(apronFarZ, apronNearZ, edgeBias);
+                const x = stageCenter.x + (Math.random() - 0.5) * apronXRange;
+                const jitterX = (Math.random() - 0.5) * (6 * (CONFIG.globalScale || 1));
+                const isTallApronFlower = Math.random() < apronTallRatio;
+                this.flowers.push(new Flower(this.scene, x + jitterX, z, isTallApronFlower ? {
+                    scaleMultiplier: 3,
+                    heightMultiplier: 1.75,
+                } : undefined));
+            }
+            // create foreground band flowers (near camera)
+            if (Math.abs(frontEnd - frontStart) > 0.1) {
+                for (let i = 0; i < nFront; i++) {
+                    const x = (Math.random() - 0.5) * xRange;
+                    const z = frontStart + Math.random() * (frontEnd - frontStart);
+                    this.flowers.push(new Flower(this.scene, x, z));
+                }
+                    // extra dense sprinkle biased toward the camera edge to fill the front rectangle
+                    const extraFront = Math.round(totalFlowers * CONFIG.performance.extraFrontDensity);
+                    for (let i = 0; i < extraFront; i++) {
+                        const x = (Math.random() - 0.5) * xRange;
+                        // bias t toward 0 so z is closer to frontStart (near camera)
+                        const t = Math.pow(Math.random(), 2.2);
+                        const z = frontStart + t * (frontEnd - frontStart);
+                        // small X jitter to avoid perfect clustering
+                        const jitterX = (Math.random() - 0.5) * (8 * (CONFIG.globalScale || 1));
+                        this.flowers.push(new Flower(this.scene, x + jitterX, z));
+                    }
+                    // duplicate the extra front sprinkle to reach ~2x density in front band
+            }
+            // center fill: dense flowers between stage and camera focused near X=0
+                const centerFill = Math.round(totalFlowers * CONFIG.performance.centerFillDensity);
+            const centerXRange = Math.min(xRange * 0.45, stageRadius * 1.5);
+            // define band between the forward edge of the front band and the stage center
+            const zBandNear = Math.min(frontStart, stageCenter.z);
+            const zBandFar = Math.max(frontEnd, stageCenter.z);
+            for (let i = 0; i < centerFill; i++) {
+                const x = (Math.random() - 0.5) * centerXRange;
+                // bias toward the camera side so more sit nearer to viewer
+                const t = Math.pow(Math.random(), 1.8);
+                const z = zBandNear + t * (zBandFar - zBandNear);
+                this.flowers.push(new Flower(this.scene, x, z));
+            }
+
+            // distribute the remainder across the full hive<->camera range but avoid strict front band
+            for (let i = 0; i < nRest; i++) {
+                const x = (Math.random() - 0.5) * xRange;
+                let z = zMin + Math.random() * (zMax - zMin);
+                // nudge away from front band if accidentally inside
+                if ((dir > 0 && z >= Math.min(frontStart, frontEnd) && z <= Math.max(frontStart, frontEnd)) ||
+                    (dir < 0 && z <= Math.max(frontStart, frontEnd) && z >= Math.min(frontStart, frontEnd))) {
+                    // push it slightly deeper toward hive
+                    z = (dir > 0) ? Math.max(z, frontEnd + 2 * (CONFIG.globalScale || 1)) : Math.min(z, frontEnd - 2 * (CONFIG.globalScale || 1));
+                }
+                this.flowers.push(new Flower(this.scene, x, z));
+            }
+            this.trees = [];
+            const treeBackPad = 10 * (CONFIG.globalScale || 1);
+            const treeBackDepth = 42 * (CONFIG.globalScale || 1);
+            const treeCenterGap = 28 * (CONFIG.globalScale || 1);
+            const treeSideSpread = 88 * (CONFIG.globalScale || 1);
+            const cameraFocus = this.getCameraFocusPoint(this.hasUserCameraInteraction ? 'interactive' : 'initial');
+            const cameraSideDelta = this.camera.position.x - cameraFocus.x;
+            const sideCountBias = Math.abs(cameraSideDelta) > 2 ? -Math.sign(cameraSideDelta) : 0;
+            const leftTreeCount = Math.ceil((CONFIG.world.treeCount + sideCountBias) / 2);
+            const rightTreeCount = CONFIG.world.treeCount - leftTreeCount;
+            for (let i = 0; i < CONFIG.world.treeCount; i++) {
+                const useLeftSide = i < leftTreeCount;
+                const sideIndex = useLeftSide ? i : i - leftTreeCount;
+                const sideCount = useLeftSide ? leftTreeCount : rightTreeCount;
+                const sideBias = useLeftSide ? -1 : 1;
+                const laneRatio = sideCount <= 1 ? 0.5 : sideIndex / (sideCount - 1);
+                const minSideX = treeCenterGap;
+                const maxSideX = treeSideSpread;
+                const baseX = THREE.MathUtils.lerp(minSideX, maxSideX, laneRatio);
+                const x = sideBias * (baseX + (Math.random() - 0.5) * (8 * (CONFIG.globalScale || 1)));
+                const z = CONFIG.hiveCenter.z + treeBackPad + Math.random() * treeBackDepth;
+                const outerScaleBoost = THREE.MathUtils.lerp(0.92, 1.34, Math.pow(laneRatio, 1.2));
+                const outerProfile = Math.pow(laneRatio, 1.15);
+                const depthRatio = THREE.MathUtils.clamp((z - (CONFIG.hiveCenter.z + treeBackPad)) / Math.max(treeBackDepth, 0.001), 0, 1);
+                this.trees.push(new Tree(this.scene, x, z, {
+                    scaleMultiplier: outerScaleBoost,
+                    trunkHeightMultiplier: THREE.MathUtils.lerp(0.96, 1.26, outerProfile),
+                    foliageWidthMultiplier: THREE.MathUtils.lerp(0.94, 1.22, outerProfile),
+                    foliageHeightMultiplier: THREE.MathUtils.lerp(0.92, 1.3, outerProfile),
+                    fogBlend: THREE.MathUtils.lerp(0.02, 0.18, Math.pow(depthRatio, 1.35)),
+                    backLayerStrength: depthRatio,
+                    parallaxStrength: THREE.MathUtils.lerp(0.02, 0.105, depthRatio),
+                }));
+            }
+
+            // create honeycomb with radius scaled
+            this.createCellWall(this.beeCount, 10, 0.95 * (CONFIG.globalScale || 1), safeZBase);
+        }
+        createCellWall(total, cols, hexRadius, zBase){
+            // Build a non-overlapping flat-top hex grid centered at formation center
+            // hexRadius: outer radius of hex (distance from center to vertex)
+            if (!hexRadius || hexRadius <= 0) hexRadius = 0.95;
+            // apply spacing/gap so hexes don't touch directly
+            const spacing = CONFIG.cellSpacing || 1.0;
+            // account for per-cell random scale: use conservative max scale when computing steps
+            const maxCellScale = 0.98 + 0.06;
+            // If an absolute cellGap is configured, compute X/Y spacing so the *edge* gap equals cellGap
+            let xStep, yStep;
+            if (typeof CONFIG.cellGap === 'number' && CONFIG.cellGap > 0) {
+                const gap = CONFIG.cellGap; // already scaled earlier
+                // horizontal: xStep - 2*R*maxScale = gap  => xStep = 2*R*maxScale + gap
+                // vertical: yStep - sqrt(3)*R*maxScale = gap => yStep = sqrt(3)*R*maxScale + gap
+                xStep = 2 * hexRadius * maxCellScale + gap;
+                yStep = Math.sqrt(3) * hexRadius * maxCellScale + gap;
+                // convert xStep/yStep to the equivalent spacing multipliers for grid math
+                // for flat-top hex, center horizontal step = 1.5 * R * spacingX => spacingX = xStep / (1.5*R)
+                // for vertical: yStep = sqrt(3) * R * spacingY => spacingY = yStep / (sqrt(3)*R)
+                const spacingX = xStep / (1.5 * hexRadius);
+                const spacingY = yStep / (Math.sqrt(3) * hexRadius);
+                xStep = 1.5 * hexRadius * spacingX;
+                yStep = Math.sqrt(3) * hexRadius * spacingY;
+            } else {
+                xStep = 1.5 * hexRadius * spacing * maxCellScale; // horizontal step for flat-top hex
+                yStep = Math.sqrt(3) * hexRadius * spacing * maxCellScale; // vertical step
+            }
+            if (!cols || cols <= 0) cols = Math.ceil(Math.sqrt(total));
+            const rows = Math.ceil(total / cols);
+            const center = CONFIG.hiveCenter;
+            let created = 0;
+            const width = (cols - 1) * xStep;
+            const height = (rows - 1) * yStep;
+            let startX = center.x - width * 0.5;
+            let startY = center.y + height * 0.5;
+            // ensure the bottom row is above the hive top by accounting for max possible cell vertical extent
+            const maxVerticalExtent = hexRadius * maxCellScale;
+            const hiveY = CONFIG.hiveCenter.y + CONFIG.hiveYOffset;
+            const hiveTop = hiveY + (CONFIG.hiveHeight * 0.5);
+            const globalMinCellY = hiveTop + maxVerticalExtent + 0.02;
+            const bottomRowY = startY - (rows - 1) * yStep;
+            if (bottomRowY < globalMinCellY) {
+                const shift = globalMinCellY - bottomRowY;
+                startY += shift;
+            }
+
+            // fill from bottom row upward so the bottom row is always full
+            for (let r = rows - 1; r >= 0; r--) {
+                const rowOffsetX = (r % 2 === 0) ? 0 : xStep * 0.5;
+                for (let c = 0; c < cols; c++){
+                    if (created >= total) break;
+                    const x = startX + c * xStep + rowOffsetX;
+                    const y = startY - r * yStep;
+                        const hueShift = (created / total) * 0.08;
+                        const baseColor = new THREE.Color(0xFFD070).offsetHSL(hueShift, 0, 0);
+                        // small row-based saturation tweak to reduce visual monotony
+                        const satAdj = (r % 2 === 0) ? -0.03 : 0.03;
+                        baseColor.offsetHSL(0, satAdj, 0);
+                        const cellMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.35, metalness: 0.12, flatShading: true });
+                        const cellDepth = getHiveCellDepth(hexRadius);
+                        const cellGeo = new THREE.CylinderGeometry(hexRadius, hexRadius, cellDepth, 6);
+                        const cell = new THREE.Mesh(cellGeo, cellMat);
+                        cell.rotateX(Math.PI/2);
+                        // small random Z jitter
+                        const zJitter = (Math.random()*0.08 - 0.04);
+                        // random horizontal/planar scale but do NOT scale Y to avoid changing vertical extent
+                        const s = 0.98 + Math.random()*0.06;
+                        cell.scale.set(s, 1.0, s);
+                        // compute per-cell minimum Y so the bottom of the hex does not go below hive top
+                        const hiveY = CONFIG.hiveCenter.y + CONFIG.hiveYOffset;
+                        const hiveTop = hiveY + (CONFIG.hiveHeight * 0.5);
+                        const verticalExtent = hexRadius * s; // vertical extent of hex from center to underside
+                        const minCellYForThis = hiveTop + verticalExtent + 0.02;
+                        const cy = Math.max(y, minCellYForThis);
+                        cell.position.set(x, cy, zBase + zJitter);
+                        cell.userData.depth = cellDepth;
+                        cell.receiveShadow = true;
+                        this.scene.add(cell);
+                        this.cells.push(cell);
+                    created++;
+                }
+            }
+        }
+        initBees(count){
+            const spots = [];
+            // if we have cell slots, use them as parking spots (each bee gets its own cell)
+            if (this.cells.length >= count) {
+                for (let i=0;i<count;i++){
+                    const cell = this.cells[i];
+                    const cellDepth = cell.userData.depth || getHiveCellDepth(0.95 * (CONFIG.globalScale || 1));
+                    const parkInset = Math.max(cellDepth * 0.22, getBeeBodyDepth() * 0.24);
+                    const park = cell.position.clone().add(new THREE.Vector3(0, -0.6 * (CONFIG.globalScale || 1), parkInset));
+                    const approachOffset = Math.max(cellDepth * 0.72, getBeeBodyDepth() * 0.9);
+                    const approach = cell.position.clone().add(new THREE.Vector3(0, -0.22 * (CONFIG.globalScale || 1), -approachOffset));
+                    spots.push({ park, approach });
+                }
+            } else {
+                const center = CONFIG.formation.center.clone(); const radius = 6.2 * (CONFIG.globalScale || 1);
+                for (let i=0;i<count;i++){
+                    const angle=(i/count)*Math.PI*2;
+                    const x=center.x+Math.cos(angle)*radius;
+                    const z=center.z+Math.sin(angle)*radius;
+                    const y=center.y-1.2*(CONFIG.globalScale||1)+Math.sin(angle*3)*0.7*(CONFIG.globalScale||1);
+                    const park = new THREE.Vector3(x,y,z);
+                    spots.push({ park, approach: park.clone() });
+                }
+            }
+            for (let i=0;i<count;i++){
+                const spot = spots[i];
+                const bee = new Bee(this.scene, i, spot.park, spot.approach);
+                this.bees.push(bee);
+            }
+        }
+        buildFormationPoints(grid){
+            const rows = grid.length;
+            const cols = grid[0].length;
+            const spacing = CONFIG.bee.formationSpacing;
+            const center = CONFIG.formation.center;
+            const points = [];
+            // center calculation using (cols-1)/2 so both even/odd cols center properly
+            const colOffset = (cols - 1) / 2;
+            const rowOffset = (rows - 1) / 2;
+            for (let r=0;r<rows;r++){
+                for (let c=0;c<cols;c++){
+                    if (grid[r][c] === 1) {
+                        // flip horizontal mapping so letters face the audience (mirror on X)
+                        const x = (colOffset - c) * spacing;
+                        const y = (rowOffset - r) * spacing;
+                        points.push(new THREE.Vector3(center.x + x, center.y + y, center.z));
+                    }
+                }
+            }
+            return points;
+        }
+        assignTargetsNearest(points){
+            const targets = new Array(this.bees.length).fill(null);
+            const availableBeeIndices = new Set(this.bees.map((_, index) => index));
+
+            for (const point of points) {
+                let bestBeeIndex = -1;
+                let bestDistanceSq = Infinity;
+                for (const beeIndex of availableBeeIndices) {
+                    const distanceSq = this.bees[beeIndex].group.position.distanceToSquared(point);
+                    if (distanceSq < bestDistanceSq) {
+                        bestDistanceSq = distanceSq;
+                        bestBeeIndex = beeIndex;
+                    }
+                }
+                if (bestBeeIndex >= 0) {
+                    targets[bestBeeIndex] = point;
+                    availableBeeIndices.delete(bestBeeIndex);
+                }
+            }
+            return targets;
+        }
+        applyTargets(targets){ this.currentTargets = targets; }
+        updatePauseUi() {
+            if (!this.mobilePauseBtn) return;
+            this.mobilePauseBtn.classList.toggle('is-paused', this.isPaused);
+            this.mobilePauseBtn.setAttribute('aria-label', this.isPaused ? 'Resume animation' : 'Pause animation');
+            this.mobilePauseBtn.setAttribute('title', this.isPaused ? 'Resume' : 'Pause');
+        }
+        togglePause() {
+            this.isPaused = !this.isPaused;
+            this.clock.getDelta();
+            document.getElementById('seq-status').innerText = this.isPaused ? 'paused' : 'running';
+            this.updatePauseUi();
+        }
+        getFormationMetrics(targets = this.currentTargets) {
+            if (!targets) return 1;
+            let activeTargets = 0;
+            let arrived = 0;
+            let maxDistance = 0;
+            for (let i = 0; i < this.bees.length; i++) {
+                const target = targets[i];
+                if (!target) continue;
+                activeTargets++;
+                const distance = this.bees[i].group.position.distanceTo(target);
+                if (distance > maxDistance) maxDistance = distance;
+                if (distance < 0.35 * (CONFIG.globalScale || 1)) {
+                    arrived++;
+                }
+            }
+            if (activeTargets === 0) {
+                return { completion: 1, maxDistance: 0, activeTargets: 0 };
+            }
+            return {
+                completion: arrived / activeTargets,
+                maxDistance,
+                activeTargets,
+            };
+        }
+        async waitForFormationSettled(targets = this.currentTargets, minRatio = 0.96, timeoutMs = 12000) {
+            let waitedMs = 0;
+            let bestCompletion = 0;
+            let lastImprovementAt = 0;
+            while (waitedMs < timeoutMs) {
+                if (this.isPaused) {
+                    await this.rawSleep(80);
+                    continue;
+                }
+                const metrics = this.getFormationMetrics(targets);
+                if (metrics.completion > bestCompletion + 0.01) {
+                    bestCompletion = metrics.completion;
+                    lastImprovementAt = waitedMs;
+                }
+                if (metrics.completion >= minRatio && metrics.maxDistance < 0.9 * (CONFIG.globalScale || 1)) {
+                    return true;
+                }
+                const stalledTooLong = (waitedMs - lastImprovementAt) > 2200;
+                if (stalledTooLong && metrics.completion >= 0.9 && metrics.maxDistance < 1.25 * (CONFIG.globalScale || 1)) {
+                    return true;
+                }
+                await this.rawSleep(80);
+                waitedMs += 80;
+            }
+            return false;
+        }
+        showWord(word){ const grid = wordToGrid(word); const points = this.buildFormationPoints(grid); const targets = this.assignTargetsNearest(points); this.applyTargets(targets); document.getElementById('seq-status').innerText = `show ${word}`; }
+        hideAll(){ this.applyTargets(new Array(this.bees.length).fill(null)); document.getElementById('seq-status').innerText = 'hiding'; }
+        async runSequence(sequenceWords){
+            const holdAfterArriveMs = 1800;
+            const hideDelayMs = 550;
+            while (true) {
+                await this.sleep(800);
+                for (let i=0;i<sequenceWords.length;i++){
+                    this.showWord(sequenceWords[i]);
+                    await this.waitForFormationSettled(this.currentTargets, 0.96, 12000);
+                    await this.sleep(holdAfterArriveMs);
+                    this.hideAll();
+                    await this.sleep(hideDelayMs);
+                }
+                document.getElementById('seq-status').innerText = 'idle';
+                await this.sleep(2000);
+            }
+        }
+        rawSleep(ms){ return new Promise(res => setTimeout(res, ms)); }
+        async sleep(ms){
+            let remaining = ms;
+            while (remaining > 0) {
+                const step = Math.min(80, remaining);
+                await this.rawSleep(step);
+                if (!this.isPaused) remaining -= step;
+            }
+        }
+        onResize(){
+            this.camera.aspect = window.innerWidth/window.innerHeight;
+            this.camera.updateProjectionMatrix();
+            // update DPR on resize (clamped)
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CONFIG.performance.dprCap));
+            this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+            // refit camera to formation so composition stays consistent across aspect ratios
+            if (this.fitCameraToFormation) this.fitCameraToFormation(this.hasUserCameraInteraction ? 'interactive' : 'initial');
+            this.updateOrientationGate();
+            this.updateMobileUiLayout();
+        }
+        animate(){
+            requestAnimationFrame(()=>this.animate());
+            if (this.isPaused) {
+                this.clock.getDelta();
+                this.controls.update();
+                this.clampCameraAboveGround();
+                this.renderer.render(this.scene, this.camera);
+                return;
+            }
+            const dt = Math.min(this.clock.getDelta(), 0.05);
+            // update viewer position for bees to face
+            CONFIG.viewer.copy(this.camera.position);
+            for (let i=0;i<this.bees.length;i++){ const t = (this.currentTargets && this.currentTargets[i]) ? this.currentTargets[i] : null; this.bees[i].update(dt, t); }
+            this.controls.update();
+            this.clampCameraAboveGround();
+            const cameraFocus = this.getCameraFocusPoint(this.hasUserCameraInteraction ? 'interactive' : 'initial');
+            for (const tree of this.trees) {
+                tree.updateParallax(this.camera.position, cameraFocus);
+            }
+            this.renderer.render(this.scene, this.camera);
+        }
+    }
+
+    // start
+    const app = new App();
+
+    </script>
+</body>
+</html>
